@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-ui: "Vazirmatn", "IBM Plex Sans Arabic", system-ui, sans-serif;
+    --canvas-bg: #f4f6fa;
+    --surface-bg: #ffffff;
+    --surface-muted: #edf1f7;
+    --border-subtle: rgba(15, 23, 42, 0.08);
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+  }
+
+  .dark {
+    --canvas-bg: #0d1520;
+    --surface-bg: #162131;
+    --surface-muted: #1e2c40;
+    --border-subtle: rgba(148, 163, 184, 0.14);
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+  }
+
+  html {
+    font-family: var(--font-ui);
+    direction: rtl;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--canvas-bg);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+}
+
+.font-vazirmatn {
+  --font-ui: "Vazirmatn", system-ui, sans-serif;
+  font-family: "Vazirmatn", system-ui, sans-serif;
+}
+
+.font-ibm {
+  --font-ui: "IBM Plex Sans Arabic", "Vazirmatn", system-ui, sans-serif;
+  font-family: "IBM Plex Sans Arabic", "Vazirmatn", system-ui, sans-serif;
+}
+
+.font-naskh {
+  --font-ui: "Noto Naskh Arabic", "Vazirmatn", serif;
+  font-family: "Noto Naskh Arabic", "Vazirmatn", serif;
+}
+
+.text-scale-sm {
+  font-size: 14px;
+}
+.text-scale-md {
+  font-size: 15.5px;
+}
+.text-scale-lg {
+  font-size: 17px;
+}
+.text-scale-xl {
+  font-size: 18.5px;
+}
+
+/* Official ministerial exam equation styling */
+.math-inline {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  padding-inline: 0.18em;
+}
+
+.math-inline .katex {
+  font-size: 1.08em;
+  line-height: 1.25;
+}
+
+.math-block {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+  margin-block: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.75rem;
+  background-color: rgba(99, 102, 241, 0.06);
+}
+
+.dark .math-block {
+  background-color: rgba(129, 140, 248, 0.09);
+}
+
+.math-block .katex-display {
+  margin: 0.15em 0;
+}
+
+.katex {
+  color: inherit;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.25);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.42);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

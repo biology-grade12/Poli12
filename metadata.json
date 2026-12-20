@@ -1,0 +1,6 @@
+{
+  "name": "هەوڵ بدە - Hawl Bda",
+  "description": "پرسیارە وزارییەکانی پۆلی ١٢ی زانستی (٢٠١٣ - ٢٠٢٦) بەبێ بابەتە تەرککراوەکان لەلایەن ئاکار",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
