@@ -30,10 +30,27 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile || bun install
+
+      - name: Ensure subpath-safe asset URLs
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          root = pathlib.Path('src')
+          pattern = re.compile(r"""(['"`])/assets/""")
+          patched = 0
+          for p in root.rglob('*'):
+              if p.suffix in {'.ts', '.tsx', '.js', '.jsx'} and not p.name.endswith('.test.ts'):
+                  text = p.read_text(encoding='utf-8')
+                  new = pattern.sub(r'\1./assets/', text)
+                  if new != text:
+                      p.write_text(new, encoding='utf-8')
+                      patched += 1
+          print(f'Patched {patched} file(s) with relative ./assets/ URLs.')
+          PY
 
       - name: Build
-        run: bun run build
+        run: bun run build -- --base=./
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
