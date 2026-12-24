@@ -15,6 +15,11 @@ import { REAL_MATH_QUESTIONS_BATCH13 } from './realMathQuestionsBatch13';
 import { REAL_MATH_QUESTIONS_BATCH14 } from './realMathQuestionsBatch14';
 import { REAL_MATH_QUESTIONS_BATCH15 } from './realMathQuestionsBatch15';
 import { REAL_MATH_QUESTIONS_BATCH16 } from './realMathQuestionsBatch16';
+import { REAL_MATH_QUESTIONS_BATCH17 } from './realMathQuestionsBatch17';
+import { REAL_MATH_QUESTIONS_BATCH18 } from './realMathQuestionsBatch18';
+import { REAL_MATH_QUESTIONS_BATCH19 } from './realMathQuestionsBatch19';
+import { REAL_MATH_QUESTIONS_BATCH20 } from './realMathQuestionsBatch20';
+import { REAL_MATH_QUESTIONS_BATCH21 } from './realMathQuestionsBatch21';
 import { REAL_PHYSICS_QUESTIONS } from './realPhysicsQuestions';
 import { REAL_PHYSICS_QUESTIONS_EXTRA } from './realPhysicsQuestionsExtra';
 import { REAL_PHYSICS_QUESTIONS_BATCH3 } from './realPhysicsQuestionsBatch3';
@@ -31,6 +36,8 @@ import { REAL_PHYSICS_QUESTIONS_BATCH13 } from './realPhysicsQuestionsBatch13';
 import { REAL_PHYSICS_QUESTIONS_BATCH14 } from './realPhysicsQuestionsBatch14';
 import { REAL_PHYSICS_QUESTIONS_BATCH15 } from './realPhysicsQuestionsBatch15';
 import { REAL_PHYSICS_QUESTIONS_BATCH16 } from './realPhysicsQuestionsBatch16';
+import { REAL_PHYSICS_QUESTIONS_BATCH17 } from './realPhysicsQuestionsBatch17';
+import { REAL_PHYSICS_QUESTIONS_BATCH18 } from './realPhysicsQuestionsBatch18';
 
 /**
  * Active verified question bank sourced strictly from the two user-provided PDFs:
@@ -56,6 +63,11 @@ export const QUESTIONS: Question[] = [
   ...REAL_MATH_QUESTIONS_BATCH14,
   ...REAL_MATH_QUESTIONS_BATCH15,
   ...REAL_MATH_QUESTIONS_BATCH16,
+  ...REAL_MATH_QUESTIONS_BATCH17,
+  ...REAL_MATH_QUESTIONS_BATCH18,
+  ...REAL_MATH_QUESTIONS_BATCH19,
+  ...REAL_MATH_QUESTIONS_BATCH20,
+  ...REAL_MATH_QUESTIONS_BATCH21,
   ...REAL_PHYSICS_QUESTIONS,
   ...REAL_PHYSICS_QUESTIONS_EXTRA,
   ...REAL_PHYSICS_QUESTIONS_BATCH3,
@@ -72,4 +84,6 @@ export const QUESTIONS: Question[] = [
   ...REAL_PHYSICS_QUESTIONS_BATCH14,
   ...REAL_PHYSICS_QUESTIONS_BATCH15,
   ...REAL_PHYSICS_QUESTIONS_BATCH16,
+  ...REAL_PHYSICS_QUESTIONS_BATCH17,
+  ...REAL_PHYSICS_QUESTIONS_BATCH18,
 ];
