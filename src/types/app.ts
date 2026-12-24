@@ -93,8 +93,10 @@ export interface FormulaItem {
 }
 
 export interface UserProfile {
+  uid?: string;
   name: string;
   email?: string;
+  photoURL?: string;
   provider: AccountProvider;
   createdAt: string;
 }

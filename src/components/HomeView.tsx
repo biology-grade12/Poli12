@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   Bell,
   ChevronLeft,
@@ -6,21 +6,17 @@ import {
   Lock,
   Megaphone,
   PenSquare,
-  Search,
   ShieldCheck,
   UserRound,
-  X,
 } from 'lucide-react';
 import { APP_INFO, EXCLUDED_TOPICS, SUBJECTS } from '../data/curriculum';
 import type { Question, SubjectId, UserProfile } from '../types/app';
 import {
   calculateReadinessPercent,
   calculateSubsetProgress,
-  searchCatalog,
 } from '../utils/quizLogic';
-import { formatQuestionMeta, toKurdishDigits } from '../utils/storage';
+import { toKurdishDigits } from '../utils/storage';
 import { BrandEmblem, SubjectArtwork } from './SubjectIcons';
-import { MathText } from './MathText';
 
 interface HomeViewProps {
   user: UserProfile;
@@ -34,7 +30,6 @@ interface HomeViewProps {
   onSelectSubject: (subjectId: SubjectId, focusChapterId?: string) => void;
   onLockedSubjectClick: (subjectName: string) => void;
   onStartQuickQuiz: () => void;
-  onStartQuestionQuiz: (question: Question) => void;
   onOpenAllSubjects: () => void;
   onOpenExcludedList: () => void;
   onOpenAccount: () => void;
@@ -52,12 +47,10 @@ export function HomeView({
   onSelectSubject,
   onLockedSubjectClick,
   onStartQuickQuiz,
-  onStartQuestionQuiz,
   onOpenAllSubjects,
   onOpenExcludedList,
   onOpenAccount,
 }: HomeViewProps) {
-  const [searchQuery, setSearchQuery] = useState('');
   const lockedSet = useMemo(() => new Set(lockedSubjects), [lockedSubjects]);
 
   const readinessPercent = useMemo(
@@ -73,11 +66,6 @@ export function HomeView({
     }
     return map;
   }, [questions]);
-
-  const searchResults = useMemo(
-    () => searchCatalog(searchQuery, SUBJECTS, questions, EXCLUDED_TOPICS),
-    [searchQuery, questions]
-  );
 
   const ringRadius = 21;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -183,128 +171,6 @@ export function HomeView({
           <span>{toKurdishDigits(streakDays)} ڕۆژ</span>
         </div>
       </div>
-
-      {/* Search bar */}
-      <div className="relative">
-        <label htmlFor="global-search" className="sr-only">
-          گەڕان بۆ بابەت، ساڵ یان پرسیار
-        </label>
-        <Search className="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
-          id="global-search"
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="گەڕان بۆ بابەت، بەند، ساڵ (وەک 2024) یان پرسیار..."
-          className="w-full h-12 pr-11 pl-10 rounded-xl bg-white dark:bg-[#162131] border border-slate-200/80 dark:border-slate-700/60 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
-        />
-        {searchQuery && (
-          <button
-            type="button"
-            onClick={() => setSearchQuery('')}
-            aria-label="سڕینەوەی گەڕان"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 absolute left-2 top-1/2 -translate-y-1/2"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
-
-      {/* Instant search results */}
-      {searchQuery.trim() && (
-        <div className="rounded-2xl bg-white dark:bg-[#162131] border border-slate-200/80 dark:border-slate-700/60 p-4 space-y-4">
-          {searchResults.subjects.length === 0 &&
-          searchResults.chapters.length === 0 &&
-          searchResults.questions.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-4">
-              هیچ ئەنجامێک بۆ «{searchQuery}» نەدۆزرایەوە. (تێبینی: بابەتە تەرککراوەکان لادراون.)
-            </p>
-          ) : (
-            <>
-              {searchResults.subjects.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">بابەتەکان</div>
-                  <div className="flex flex-wrap gap-2">
-                    {searchResults.subjects.map((sub) => {
-                      const isLocked = lockedSet.has(sub.id);
-                      return (
-                        <button
-                          key={sub.id}
-                          type="button"
-                          onClick={() =>
-                            isLocked ? onLockedSubjectClick(sub.name) : onSelectSubject(sub.id)
-                          }
-                          className={`px-3.5 py-2 rounded-xl text-sm font-semibold text-white flex items-center gap-1.5 transition ${
-                            isLocked
-                              ? 'bg-slate-500/80 dark:bg-slate-700'
-                              : `bg-gradient-to-l ${sub.gradientClass} hover:brightness-110`
-                          }`}
-                        >
-                          {isLocked && <Lock className="w-3.5 h-3.5" />}
-                          <span>{sub.name}</span>
-                          {isLocked && <span className="text-[10px] opacity-90">(بەم زوانە)</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {searchResults.chapters.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">بەند و کەرتەکان</div>
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {searchResults.chapters.map((ch) => (
-                      <button
-                        key={ch.chapterId}
-                        type="button"
-                        onClick={() => onSelectSubject(ch.subject.id, ch.chapterId)}
-                        className="w-full py-2.5 flex items-center justify-between gap-3 text-right hover:bg-slate-50 dark:hover:bg-slate-800/40 px-2 rounded-lg transition"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium text-slate-900 dark:text-white truncate">
-                            {ch.title}
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">{ch.subject.name}</div>
-                        </div>
-                        <ChevronLeft className="w-4 h-4 text-slate-400 shrink-0" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {searchResults.questions.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    پرسیارە وزارییەکان ({toKurdishDigits(searchResults.questions.length)})
-                  </div>
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {searchResults.questions.map((q) => (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => onStartQuestionQuiz(q)}
-                        className="w-full py-2.5 flex items-center justify-between gap-3 text-right hover:bg-slate-50 dark:hover:bg-slate-800/40 px-2 rounded-lg transition"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-sm text-slate-800 dark:text-slate-100 line-clamp-2">
-                            <MathText text={q.prompt} />
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {formatQuestionMeta(q.year, q.round)}
-                          </div>
-                        </div>
-                        <ChevronLeft className="w-4 h-4 text-slate-400 shrink-0" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
 
       {/* Subjects Grid — exact vibrant 2-column cards on mobile, 4-column on xl desktop */}
       <section className="space-y-3">

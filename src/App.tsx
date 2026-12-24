@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
 import {
   Bookmark,
   BookOpen,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { APP_INFO, EXCLUDED_TOPICS, SUBJECT_MAP, SUBJECTS } from './data/curriculum';
 import { QUESTIONS } from './data/questions';
+import { auth, fetchUserProfile, signOutUser, updateUserDisplayName } from './lib/firebase';
 import type {
   AppSettings,
   AppTab,
@@ -35,7 +37,6 @@ import {
   loadHawlBdaState,
   mergeAdminQuestionBank,
   saveHawlBdaState,
-  formatQuestionMeta,
   toKurdishDigits,
 } from './utils/storage';
 import { AccountSettingsView } from './components/AccountSettingsView';
@@ -122,6 +123,53 @@ export default function App() {
   useEffect(() => {
     saveHawlBdaState(state);
   }, [state]);
+
+  // Hydrate authenticated Google user profile from Firestore once on auth state change.
+  useEffect(() => {
+    if (!auth) return;
+    let active = true;
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = onAuthStateChanged(
+        auth,
+        async (firebaseUser) => {
+          if (!active) return;
+          if (firebaseUser && firebaseUser.emailVerified) {
+            try {
+              const remoteProfile = await fetchUserProfile(firebaseUser.uid);
+              if (!active || !remoteProfile) return;
+              setState((prev) => ({
+                ...prev,
+                user: remoteProfile,
+              }));
+            } catch (err) {
+              console.error('Failed to hydrate Firestore user profile:', err);
+            }
+          } else if (!firebaseUser) {
+            setState((prev) => {
+              if (prev.user?.provider === 'google' && prev.user.uid) {
+                return {
+                  ...prev,
+                  user: null,
+                  settings: { ...prev.settings, onboardingCompleted: false },
+                };
+              }
+              return prev;
+            });
+          }
+        },
+        (err) => {
+          console.error('Firebase auth state error:', err);
+        }
+      );
+    } catch (err) {
+      console.error('Failed to subscribe to Firebase auth:', err);
+    }
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   const unreadCount = useMemo(
     () => state.notifications.filter((n) => !n.read).length,
@@ -347,8 +395,33 @@ export default function App() {
     }));
   };
 
-  const handleSwitchAccount = () => {
-    updateSettings({ onboardingCompleted: false });
+  const handleUpdateUser = async (nextUser: UserProfile) => {
+    if (
+      auth &&
+      nextUser.provider === 'google' &&
+      nextUser.uid &&
+      auth.currentUser?.uid === nextUser.uid
+    ) {
+      const savedName = await updateUserDisplayName(nextUser.uid, nextUser.name);
+      setState((prev) => ({ ...prev, user: { ...nextUser, name: savedName } }));
+      return;
+    }
+    setState((prev) => ({ ...prev, user: nextUser }));
+  };
+
+  const handleSwitchAccount = async () => {
+    if (auth?.currentUser) {
+      try {
+        await signOutUser();
+      } catch (err) {
+        console.error('Firebase signOut error:', err);
+      }
+    }
+    setState((prev) => ({
+      ...prev,
+      user: prev.user?.provider === 'google' ? null : prev.user,
+      settings: { ...prev.settings, onboardingCompleted: false },
+    }));
   };
 
   // Admin handlers
@@ -559,16 +632,6 @@ export default function App() {
               onSelectSubject={handleOpenSubject}
               onLockedSubjectClick={handleLockedSubjectClick}
               onStartQuickQuiz={handleStartQuickQuiz}
-              onStartQuestionQuiz={(question) =>
-                handleStartQuiz({
-                  id: `single-${question.id}-${Date.now()}`,
-                  title: `${SUBJECT_MAP[question.subjectId].name} · ${formatQuestionMeta(question.year, question.round)}`,
-                  subtitle: question.year > 0 ? question.round : 'پرسیاری ڕاهێنان',
-                  subjectId: question.subjectId,
-                  mode: 'practice',
-                  questionIds: [question.id],
-                })
-              }
               onOpenAllSubjects={() => {
                 const firstOpen = SUBJECTS.find((s) => !state.lockedSubjects.includes(s.id));
                 if (firstOpen) {
@@ -652,11 +715,11 @@ export default function App() {
           ) : (
             <AccountSettingsView
               state={state}
-              onUpdateUser={(user) => setState((prev) => ({ ...prev, user }))}
+              onUpdateUser={handleUpdateUser}
               onUpdateSettings={updateSettings}
               onOpenExcluded={handleOpenExcludedList}
               onResetProgress={handleResetProgress}
-              onSwitchAccount={handleSwitchAccount}
+              onSwitchAccount={() => void handleSwitchAccount()}
               onUnlockAdmin={() => {
                 setAdminOpen(true);
                 window.scrollTo({ top: 0, behavior: 'smooth' });

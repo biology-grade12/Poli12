@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   CheckCircle2,
+  Loader2,
   Moon,
   ShieldCheck,
   Sun,
@@ -10,8 +11,9 @@ import {
   Type,
 } from 'lucide-react';
 import { APP_INFO } from '../data/curriculum';
-import type { AccountProvider, FontSizeOption, ThemeMode, UserProfile } from '../types/app';
-import { validateDisplayName } from '../utils/quizLogic';
+import { signInWithGoogle, upsertUserAccount } from '../lib/firebase';
+import type { FontSizeOption, ThemeMode, UserProfile } from '../types/app';
+import { mapFirebaseAuthErrorToKurdish, validateLoginDisplayName } from '../utils/authValidation';
 import { BrandEmblem } from './SubjectIcons';
 
 interface WelcomeScreenProps {
@@ -37,9 +39,9 @@ export function WelcomeScreen({ initialTheme, initialFontSize, onComplete }: Wel
   const [acceptedPolicy, setAcceptedPolicy] = useState(true);
   const [theme, setTheme] = useState<ThemeMode>(initialTheme);
   const [fontSize, setFontSize] = useState<FontSizeOption>(initialFontSize);
-  const [selectedProvider, setSelectedProvider] = useState<AccountProvider>('guest');
+  const [selectedProvider, setSelectedProvider] = useState<'google' | 'guest'>('google');
   const [displayName, setDisplayName] = useState('میوان');
-  const [emailInput, setEmailInput] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleThemeToggle = (next: ThemeMode) => {
@@ -47,33 +49,47 @@ export function WelcomeScreen({ initialTheme, initialFontSize, onComplete }: Wel
     document.documentElement.classList.toggle('dark', next === 'dark');
   };
 
-  const handleStart = () => {
+  const handleStart = async () => {
     if (!acceptedPolicy) {
       setErrorMsg('تکایە سەرەتا بە سیاسەتی ئیشکردنی ئەپەکە ڕازی ببە.');
       return;
     }
 
-    const nameCheck = validateDisplayName(displayName);
+    setErrorMsg('');
+
+    if (selectedProvider === 'google') {
+      setIsSubmitting(true);
+      try {
+        const firebaseUser = await signInWithGoogle();
+        const profile = await upsertUserAccount(firebaseUser);
+        onComplete({
+          user: profile,
+          theme,
+          fontSize,
+          acceptedPolicy: true,
+        });
+      } catch (error) {
+        const message =
+          error instanceof Error && error.message.startsWith('{')
+            ? 'نەتوانرا زانیاری هەژمارەکەت لە داتابەیس پاشەکەوت بکرێت. تکایە دووبارە هەوڵ بدەرەوە.'
+            : mapFirebaseAuthErrorToKurdish(error);
+        setErrorMsg(message);
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    const nameCheck = validateLoginDisplayName(displayName);
     if (!nameCheck.valid) {
       setErrorMsg(nameCheck.error ?? 'ناوەکە دروست نییە.');
       return;
     }
 
-    if ((selectedProvider === 'google' || selectedProvider === 'apple') && emailInput.trim() && !emailInput.includes('@')) {
-      setErrorMsg('تکایە ئیمەیڵێکی دروست بنووسە یان بە میوانی بەردەوام بە.');
-      return;
-    }
-
-    setErrorMsg('');
     onComplete({
       user: {
-        name: displayName.trim(),
-        email:
-          selectedProvider === 'guest'
-            ? undefined
-            : emailInput.trim() ||
-              (selectedProvider === 'google' ? 'student@gmail.com' : 'student@icloud.com'),
-        provider: selectedProvider,
+        name: nameCheck.value,
+        provider: 'guest',
         createdAt: new Date().toISOString(),
       },
       theme,
@@ -275,26 +291,27 @@ export function WelcomeScreen({ initialTheme, initialFontSize, onComplete }: Wel
             </div>
           )}
 
-          {/* Step 3: Account Selection (Google / Apple ID / Guest) */}
+          {/* Step 3: Account Selection (Google Firebase Login / Guest) */}
           {step === 3 && (
             <div className="space-y-4">
               <div className="text-center mb-1">
                 <h2 className="font-bold text-base sm:text-lg text-slate-900 dark:text-white">
-                  هەژمارەکەت هەڵبژێرە
+                  چوونە ژوورەوە و هەژمار
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                  دەتوانیت بە گۆگڵ، ئەپڵ ئایدی یان بە شێوەی میوان دەستپێبکەیت
+                  بە هەژماری گۆگڵ بچۆ ژوورەوە بۆ پاشەکەوتکردن لە داتابەیس، یان وەک میوان بەردەوام بە
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => {
                     setSelectedProvider('google');
-                    if (displayName === 'میوان') setDisplayName('هێمن');
+                    setErrorMsg('');
                   }}
-                  className={`p-3.5 rounded-2xl border-2 transition flex items-center justify-center gap-2 text-sm font-semibold ${
+                  className={`p-3.5 rounded-2xl border-2 transition flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-60 ${
                     selectedProvider === 'google'
                       ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200'
                       : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70'
@@ -306,105 +323,103 @@ export function WelcomeScreen({ initialTheme, initialFontSize, onComplete }: Wel
                     <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" />
                     <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                   </svg>
-                  <span className="whitespace-nowrap">گۆگڵ</span>
+                  <span className="whitespace-nowrap">گۆگڵ (Google)</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedProvider('apple');
-                    if (displayName === 'میوان') setDisplayName('ئارام');
-                  }}
-                  className={`p-3.5 rounded-2xl border-2 transition flex items-center justify-center gap-2 text-sm font-semibold ${
-                    selectedProvider === 'apple'
-                      ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70'
-                  }`}
-                >
-                  <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
-                  </svg>
-                  <span className="whitespace-nowrap">ئەپڵ ئایدی</span>
-                </button>
-
-                <button
-                  type="button"
+                  disabled={isSubmitting}
                   onClick={() => {
                     setSelectedProvider('guest');
+                    setErrorMsg('');
                     if (!displayName.trim()) setDisplayName('میوان');
                   }}
-                  className={`p-3.5 rounded-2xl border-2 transition flex items-center justify-center gap-2 text-sm font-semibold ${
+                  className={`p-3.5 rounded-2xl border-2 transition flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-60 ${
                     selectedProvider === 'guest'
                       ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200'
                       : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                   }`}
                 >
                   <UserRound className="w-4 h-4 shrink-0" />
-                  <span className="whitespace-nowrap">میوان</span>
+                  <span className="whitespace-nowrap">میوان (ناوخۆیی)</span>
                 </button>
               </div>
 
               <div className="space-y-3 pt-1">
-                <div>
-                  <label htmlFor="welcome-name-input" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                    ناوی پیشاندراو (لە سووچی شاشەی سەرەکی دەردەکەوێت)
-                  </label>
-                  <input
-                    id="welcome-name-input"
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => {
-                      setDisplayName(e.target.value);
-                      if (errorMsg) setErrorMsg('');
-                    }}
-                    placeholder="بۆ نموونە: هێمن، ئاکار، میوان..."
-                    className="w-full h-11 px-4 rounded-xl bg-slate-50 dark:bg-[#1E2C40] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-                  />
-                </div>
-
-                {selectedProvider !== 'guest' && (
-                  <div>
-                    <label htmlFor="welcome-email-input" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                      ئیمەیڵ ({selectedProvider === 'google' ? 'Google' : 'Apple ID'}) — ئارەزوومەندانە
-                    </label>
-                    <input
-                      id="welcome-email-input"
-                      type="email"
-                      dir="ltr"
-                      value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
-                      placeholder={selectedProvider === 'google' ? 'name@gmail.com' : 'name@icloud.com'}
-                      className="w-full h-11 px-4 rounded-xl bg-slate-50 dark:bg-[#1E2C40] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm text-left"
-                    />
+                {selectedProvider === 'google' ? (
+                  <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 p-4 text-xs sm:text-sm text-emerald-800 dark:text-emerald-200 space-y-1.5 leading-relaxed">
+                    <div className="font-bold flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 shrink-0" />
+                      <span>داتابەیسی لۆگینی پارێزراوی Firebase</span>
+                    </div>
+                    <p>
+                      بە کرتەکردن لەسەر دوگمەی خوارەوە، پەنجەرەی فەرمی گۆگڵ دەکرێتەوە و ناو و وێنەی
+                      هەژمارەکەت بە جیا لە ئیمەیڵەکەت لە داتابەیسی Firestore پاشەکەوت دەکرێن.
+                    </p>
                   </div>
-                )}
-
-                {selectedProvider !== 'guest' && (
-                  <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 rounded-xl px-3 py-2 border border-amber-200/70 dark:border-amber-500/20">
-                    تێبینی: هەژمارەکەت لەم قۆناغەدا لەسەر داتابەیسی ناوخۆیی ({APP_INFO.databaseName}) پاشەکەوت دەکرێت.
-                  </p>
+                ) : (
+                  <>
+                    <div>
+                      <label htmlFor="welcome-name-input" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                        ناوی پیشاندراو (لە سووچی شاشەی سەرەکی دەردەکەوێت)
+                      </label>
+                      <input
+                        id="welcome-name-input"
+                        type="text"
+                        value={displayName}
+                        maxLength={32}
+                        onChange={(e) => {
+                          setDisplayName(e.target.value);
+                          if (errorMsg) setErrorMsg('');
+                        }}
+                        placeholder="بۆ نموونە: هێمن، ئاکار، میوان..."
+                        className="w-full h-11 px-4 rounded-xl bg-slate-50 dark:bg-[#1E2C40] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                      />
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      لە دۆخی میواندا هەژمارەکەت تەنها لەسەر ئەم ئامێرە پاشەکەوت دەکرێت و ناچێتە داتابەیسی سەرەکی.
+                    </p>
+                  </>
                 )}
               </div>
 
               {errorMsg && (
-                <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">{errorMsg}</p>
+                <p role="alert" className="text-sm text-rose-600 dark:text-rose-400 font-medium">
+                  {errorMsg}
+                </p>
               )}
 
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => setStep(2)}
-                  className="h-12 px-5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                  className="h-12 px-5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60 transition"
                 >
                   گەڕانەوە
                 </button>
                 <button
                   type="button"
-                  onClick={handleStart}
-                  className="flex-1 h-12 rounded-xl bg-gradient-to-l from-[#6C4AD6] to-[#2E7CC8] text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.99] transition"
+                  disabled={isSubmitting}
+                  onClick={() => void handleStart()}
+                  className="flex-1 h-12 rounded-xl bg-gradient-to-l from-[#6C4AD6] to-[#2E7CC8] text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 hover:brightness-110 active:scale-[0.99] disabled:opacity-70 transition"
                 >
-                  <span>چوونە ژوورەوە بۆ {APP_INFO.name}</span>
-                  <ArrowLeft className="w-4 h-4" />
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>چاوەڕوانبە...</span>
+                    </>
+                  ) : selectedProvider === 'google' ? (
+                    <>
+                      <span>چوونە ژوورەوە بە گۆگڵ</span>
+                      <ArrowLeft className="w-4 h-4" />
+                    </>
+                  ) : (
+                    <>
+                      <span>چوونە ژوورەوە وەک میوان</span>
+                      <ArrowLeft className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
               </div>
             </div>

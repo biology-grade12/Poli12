@@ -24,7 +24,7 @@ import { validateDisplayName } from '../utils/quizLogic';
 
 interface AccountSettingsViewProps {
   state: HawlBdaState;
-  onUpdateUser: (user: UserProfile) => void;
+  onUpdateUser: (user: UserProfile) => void | Promise<void>;
   onUpdateSettings: (partial: Partial<AppSettings>) => void;
   onOpenExcluded: () => void;
   onResetProgress: () => void;
@@ -59,19 +59,37 @@ export function AccountSettingsView({
   const user = state.user ?? { name: 'میوان', provider: 'guest' as const, createdAt: '' };
   const [nameInput, setNameInput] = useState(user.name);
   const [nameMsg, setNameMsg] = useState('');
+  const [nameError, setNameError] = useState(false);
+  const [savingName, setSavingName] = useState(false);
+  const [avatarBroken, setAvatarBroken] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [noteInput, setNoteInput] = useState('');
   const [noteReply, setNoteReply] = useState('');
 
-  const handleSaveName = () => {
+  const handleSaveName = async () => {
     const check = validateDisplayName(nameInput);
     if (!check.valid) {
+      setNameError(true);
       setNameMsg(check.error ?? 'ناوەکە دروست نییە.');
       return;
     }
-    onUpdateUser({ ...user, name: nameInput.trim() });
-    setNameMsg('ناوەکەت بە سەرکەوتوویی نوێکرایەوە.');
-    window.setTimeout(() => setNameMsg(''), 2500);
+    setSavingName(true);
+    setNameError(false);
+    setNameMsg('');
+    try {
+      await onUpdateUser({ ...user, name: nameInput.trim() });
+      setNameMsg(
+        user.provider === 'google' && user.uid
+          ? 'ناوەکەت لە هەژماری Firebase نوێکرایەوە.'
+          : 'ناوەکەت بە سەرکەوتوویی نوێکرایەوە.'
+      );
+      window.setTimeout(() => setNameMsg(''), 2500);
+    } catch {
+      setNameError(true);
+      setNameMsg('نەتوانرا ناوەکە لە داتابەیس نوێ بکرێتەوە. تکایە دووبارە هەوڵ بدەرەوە.');
+    } finally {
+      setSavingName(false);
+    }
   };
 
   const handleNoteSubmit = (e: React.FormEvent) => {
@@ -99,11 +117,13 @@ export function AccountSettingsView({
   };
 
   const providerLabel =
-    user.provider === 'google'
-      ? 'Google Account'
+    user.provider === 'google' && user.uid
+      ? 'Google Account · پاشەکەوتکراوە لە داتابەیسی لۆگین'
+      : user.provider === 'google'
+      ? 'Google Account (ناوخۆیی)'
       : user.provider === 'apple'
-      ? 'Apple ID'
-      : 'دۆخی میوان (Guest)';
+      ? 'Apple ID (ناوخۆیی)'
+      : 'دۆخی میوان (تەنها لەسەر ئەم ئامێرە)';
 
   return (
     <div className="space-y-5 pb-8">
@@ -119,14 +139,24 @@ export function AccountSettingsView({
       {/* Account Card */}
       <section className="rounded-2xl bg-white dark:bg-[#162131] border border-slate-200/80 dark:border-slate-700/60 p-5 space-y-4 shadow-sm">
         <div className="flex items-center gap-3.5">
-          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white flex items-center justify-center shrink-0">
-            <UserRound className="w-7 h-7" />
-          </div>
+          {user.photoURL && !avatarBroken ? (
+            <img
+              src={user.photoURL}
+              alt={user.name}
+              referrerPolicy="no-referrer"
+              onError={() => setAvatarBroken(true)}
+              className="w-14 h-14 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+            />
+          ) : (
+            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white flex items-center justify-center shrink-0">
+              <UserRound className="w-7 h-7" />
+            </div>
+          )}
           <div className="min-w-0">
             <div className="text-lg font-bold text-slate-900 dark:text-white truncate">
               {user.name}
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
               {providerLabel}
               {user.email ? ` · ${user.email}` : ''}
             </div>
@@ -139,18 +169,26 @@ export function AccountSettingsView({
             aria-label="دەستکاریکردنی ناو"
             value={nameInput}
             onChange={(e) => setNameInput(e.target.value)}
+            maxLength={32}
             className="flex-1 h-10 px-3.5 rounded-xl bg-slate-50 dark:bg-[#101A28] border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <button
             type="button"
-            onClick={handleSaveName}
-            className="h-10 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition whitespace-nowrap"
+            disabled={savingName}
+            onClick={() => void handleSaveName()}
+            className="h-10 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold transition whitespace-nowrap"
           >
-            پاشەکەوتکردنی ناو
+            {savingName ? 'پاشەکەوت دەکرێت...' : 'پاشەکەوتکردنی ناو'}
           </button>
         </div>
         {nameMsg && (
-          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">{nameMsg}</p>
+          <p
+            className={`text-xs font-medium ${
+              nameError ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+            }`}
+          >
+            {nameMsg}
+          </p>
         )}
 
         <button
@@ -159,7 +197,7 @@ export function AccountSettingsView({
           className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1.5"
         >
           <LogOut className="w-3.5 h-3.5" />
-          <span>گۆڕینی هەژمار (Google / Apple ID / میوان)</span>
+          <span>چوونە دەرەوە / گۆڕینی هەژمار (Google / میوان)</span>
         </button>
       </section>
 
