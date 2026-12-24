@@ -18,6 +18,15 @@ import { formatTimer, gradeQuiz } from '../utils/quizLogic';
 import { formatQuestionMeta, toKurdishDigits } from '../utils/storage';
 import { MathText } from './MathText';
 
+function resolveAssetUrl(url: string): string {
+  if (/^(https?:|data:|blob:|\/\/)/i.test(url)) {
+    return url;
+  }
+  const base = import.meta.env.BASE_URL || './';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}${url.replace(/^(\.\/|\/)+/, '')}`;
+}
+
 interface QuizPlayerProps {
   config: QuizConfig;
   questions: Question[];
@@ -283,12 +292,12 @@ export function QuizPlayer({
                 {q.imageUrl && (
                   <button
                     type="button"
-                    onClick={() => setZoomedImage(q.imageUrl ?? null)}
+                    onClick={() => setZoomedImage(q.imageUrl ? resolveAssetUrl(q.imageUrl) : null)}
                     className="rounded-xl bg-white border border-slate-200 p-2 inline-block hover:ring-2 hover:ring-indigo-400 transition"
                     aria-label="گەورەکردنی وێنەی پرسیار"
                   >
                     <img
-                      src={q.imageUrl}
+                      src={resolveAssetUrl(q.imageUrl)}
                       alt={`وێنەی پرسیاری ${idx + 1}`}
                       className="max-h-52 w-auto object-contain rounded-lg mx-auto"
                     />
@@ -414,12 +423,16 @@ export function QuizPlayer({
           <div className="flex justify-center">
             <button
               type="button"
-              onClick={() => setZoomedImage(currentQuestion.imageUrl ?? null)}
+              onClick={() =>
+                setZoomedImage(
+                  currentQuestion.imageUrl ? resolveAssetUrl(currentQuestion.imageUrl) : null
+                )
+              }
               className="group relative rounded-2xl bg-white border border-slate-200 p-2.5 sm:p-3 shadow-sm hover:ring-2 hover:ring-indigo-400 transition max-w-full"
               aria-label="گەورەکردنی وێنە"
             >
               <img
-                src={currentQuestion.imageUrl}
+                src={resolveAssetUrl(currentQuestion.imageUrl)}
                 alt="وێنەی ڕوونکردنەوەی پرسیار"
                 className="max-h-[280px] sm:max-h-[320px] w-auto object-contain rounded-lg mx-auto"
               />
